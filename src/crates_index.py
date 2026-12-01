@@ -11,7 +11,8 @@ import urllib.request
 from dataclasses import dataclass
 
 from errors import RepositoryError
-from semver import LATEST, is_prerelease, version_key
+from semver import (LATEST, is_prerelease, is_valid_version, matches,
+                    parse_requirement, version_key)
 
 USER_AGENT = "depviz/1.0 (educational dependency visualizer)"
 TIMEOUT_SECONDS = 30
@@ -102,6 +103,8 @@ def parse_index_file(text):
         try:
             data = json.loads(line)
             deps = tuple(parse_dependency(d) for d in data.get("deps", ()))
+            if not is_valid_version(data["vers"]):
+                continue
             releases.append(Release(
                 data["name"], data["vers"], bool(data.get("yanked")), deps))
         except (ValueError, KeyError, TypeError) as error:
@@ -139,6 +142,18 @@ class CratesIndex:
             if release.version == version:
                 return release
         raise RepositoryError(f"у пакета {name} нет версии {version}")
+
+    def resolve(self, name, req):
+        """Старшая неотозванная версия пакета, подходящая под ``req``."""
+        try:
+            requirement = parse_requirement(req)
+        except ValueError as error:
+            raise RepositoryError(f"{name}: {error}") from None
+        suitable = [r for r in self.releases(name)
+                    if not r.yanked and matches(requirement, r.version)]
+        if not suitable:
+            raise RepositoryError(f"нет версии {name}, подходящей под {req}")
+        return max(suitable, key=lambda r: version_key(r.version))
 
 
 def latest_release(name, releases):

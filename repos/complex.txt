@@ -1,0 +1,13 @@
+# Несколько несвязанных компонент и длинная цепочка.
+# Пакет Z упоминается только как зависимость (лист).
+APP: CORE NET UI
+CORE: LOG UTIL
+NET: CORE TLS
+TLS: CRYPTO
+CRYPTO: UTIL
+UI: CORE RENDER
+RENDER: GPU
+GPU: Z
+LOG:
+UTIL:
+TOOL: LOG

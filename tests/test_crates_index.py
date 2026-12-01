@@ -90,3 +90,20 @@ class ReleaseTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ResolveTest(unittest.TestCase):
+    """Проверки выбора версии по требованию."""
+
+    def test_resolve(self):
+        """Старшая подходящая неотозванная версия."""
+        index = fake_index({"serde": SERDE})
+        self.assertEqual(index.resolve("serde", "^1").version, "1.0.1")
+        self.assertEqual(index.resolve("serde", "=1.0.0").version, "1.0.0")
+
+    def test_resolve_errors(self):
+        """Нет подходящей версии или требование некорректно."""
+        index = fake_index({"serde": SERDE})
+        for req in ("^3", "=1.0.2", "bad"):
+            with self.subTest(req=req), self.assertRaises(RepositoryError):
+                index.resolve("serde", req)
