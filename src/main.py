@@ -44,7 +44,7 @@ def make_source(config):
     """Выбрать источник данных: тестовый файл или индекс crates.io."""
     if config.test_mode:
         return GraphFileSource.load(config.repo)
-    return CargoSource(CratesIndex(config.repo))
+    return CargoSource(CratesIndex(config.repo), config.all_features)
 
 
 def main(argv=None):

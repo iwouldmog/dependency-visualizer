@@ -14,7 +14,8 @@ def to_mermaid(graph, reverse=False):
 
     Для графа обратных зависимостей рёбра разворачиваются, чтобы
     стрелка по-прежнему вела от зависимого пакета к зависимости.
-    Рёбра, замыкающие цикл, рисуются пунктиром.
+    Рёбра, замыкающие цикл, и рёбра к необязательным зависимостям
+    рисуются пунктиром с подписью.
     """
     ids = {node: f"n{index}" for index, node in enumerate(graph.nodes)}
     lines = ["graph TD"]
@@ -23,11 +24,20 @@ def to_mermaid(graph, reverse=False):
     cycles = set(graph.cycles)
     for node, children in graph.edges.items():
         for child in children:
-            arrow = "-.->|цикл|" if (node, child) in cycles else "-->"
+            arrow = _arrow(graph, cycles, (node, child))
             source, target = (child, node) if reverse else (node, child)
             lines.append(f"    {ids[source]} {arrow} {ids[target]}")
     lines.append(f"    style {ids[graph.root]} {ROOT_STYLE}")
     return "\n".join(lines)
+
+
+def _arrow(graph, cycles, edge):
+    """Стрелка ребра: цикл, необязательная зависимость или обычная."""
+    if edge in cycles:
+        return "-.->|цикл|"
+    if edge in graph.optional:
+        return "-.->|optional|"
+    return "-->"
 
 
 def _label(node):

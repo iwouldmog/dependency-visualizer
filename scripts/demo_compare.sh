@@ -8,3 +8,6 @@ for spec in "serde_json 1.0.100" "rand 0.8.5" "clap 4.5.0" \
     # shellcheck disable=SC2086
     sh scripts/compare_cargo.sh $spec
 done
+
+# Все возможности tokio: в граф попадают все optional-зависимости.
+sh scripts/compare_cargo.sh tokio 1.40.0 --all-features

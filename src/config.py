@@ -29,6 +29,7 @@ class Config:
     mermaid: bool = False
     image: str = None
     show: bool = True
+    all_features: bool = False
 
 
 class Parser(argparse.ArgumentParser):
@@ -65,6 +66,10 @@ def build_parser():
         help="вывести обратные зависимости (кто зависит от пакета); "
              "только в тестовом режиме")
     parser.add_argument(
+        "-A", "--all-features", action="store_true",
+        help="включить все возможности пакета: в граф попадут все "
+             "необязательные (optional) зависимости")
+    parser.add_argument(
         "-m", "--mermaid", action="store_true",
         help="вывести описание графа на языке Mermaid")
     parser.add_argument(
@@ -91,7 +96,8 @@ def parse_args(argv):
         reverse=args.reverse,
         mermaid=args.mermaid,
         image=args.image,
-        show=args.show)
+        show=args.show,
+        all_features=args.all_features)
     validate(config)
     return config
 
@@ -108,6 +114,10 @@ def validate(config):
         raise ConfigError(
             f"файл изображения должен иметь расширение .html: "
             f"{config.image!r}")
+    if config.all_features and config.test_mode:
+        raise ConfigError(
+            "--all-features не используется в тестовом режиме: "
+            "в тестовом репозитории нет возможностей пакетов")
     if config.reverse and not config.test_mode:
         raise ConfigError(
             "обратные зависимости доступны только в тестовом режиме: "

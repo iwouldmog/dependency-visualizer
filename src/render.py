@@ -3,6 +3,7 @@
 
 FORWARD = "->"
 BACKWARD = "<-"
+OPTIONAL_MARK = " (optional)"
 
 
 def format_edges(graph, reverse=False):
@@ -15,12 +16,19 @@ def format_edges(graph, reverse=False):
     lines = [f"{title} {graph.root}: пакетов {len(graph.edges)}, "
              f"связей {graph.edge_count()}"]
     for node, children in graph.edges.items():
-        names = ", ".join(map(str, children)) or "(нет)"
+        names = ", ".join(
+            f"{child}{optional_mark(graph, node, child)}"
+            for child in children) or "(нет)"
         lines.append(f"  {node} {arrow} {names}")
     if reverse:
         lines.append(format_dependents(graph))
     lines.extend(format_cycles(graph, arrow))
     return lines
+
+
+def optional_mark(graph, node, child):
+    """Пометка ребра к необязательной зависимости."""
+    return OPTIONAL_MARK if (node, child) in graph.optional else ""
 
 
 def format_dependents(graph):

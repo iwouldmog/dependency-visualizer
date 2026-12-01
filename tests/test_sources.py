@@ -6,7 +6,8 @@ import unittest
 from errors import RepositoryError
 from helpers import fake_index, release_line
 from helpers import release_line_with_features
-from sources import CargoSource, GraphFileSource, Package, parse_graph_file
+from sources import (CargoSource, GraphFileSource, Package, all_features,
+                     parse_graph_file)
 
 REPOS = os.path.join(os.path.dirname(__file__), "..", "repos")
 
@@ -107,6 +108,55 @@ class CargoSourceTest(unittest.TestCase):
         """Обратные зависимости crates.io не поддерживаются."""
         with self.assertRaises(RepositoryError):
             self.make_source().build(Package("app"), reverse=True)
+
+    @staticmethod
+    def optional_index():
+        """Индекс: у app обязательная lib и необязательные opt и extra."""
+        return fake_index({
+            "app": [release_line_with_features("app", "1.0.0", [
+                ("lib", "^1"),
+                {"name": "opt", "req": "^1", "optional": True},
+                {"name": "extra", "req": "^1", "optional": True}],
+                {"default": ["opt"], "more": ["dep:extra"]})],
+            "lib": [release_line("lib", "1.0.0")],
+            "opt": [release_line("opt", "1.0.0")],
+            "extra": [release_line("extra", "1.0.0")],
+        })
+
+    def test_optional_edges(self):
+        """Рёбра к optional-зависимостям попадают в graph.optional."""
+        source = CargoSource(self.optional_index())
+        graph = source.build(source.root("app", "latest"))
+        app, opt = Package("app", "1.0.0"), Package("opt", "1.0.0")
+        self.assertEqual(graph.edges[app],
+                         [Package("lib", "1.0.0"), opt])
+        self.assertEqual(graph.optional, {(app, opt)})
+
+    def test_all_features(self):
+        """--all-features включает все optional-зависимости корня."""
+        source = CargoSource(self.optional_index(), all_features=True)
+        graph = source.build(source.root("app", "latest"))
+        names = [p.name for p in graph.edges[Package("app", "1.0.0")]]
+        self.assertEqual(names, ["lib", "opt", "extra"])
+        self.assertEqual(len(graph.optional), 2)
+
+    def test_all_features_names(self):
+        """Все возможности: таблица и неявные optional-зависимости."""
+        index = self.optional_index()
+        release = index.release("app")
+        self.assertEqual(all_features(release),
+                         {"default", "more", "opt", "extra"})
+
+    def test_required_wins(self):
+        """Если зависимость есть и обязательной, ребро не optional."""
+        source = CargoSource(fake_index({
+            "app": [release_line_with_features("app", "1.0.0", [
+                {"name": "lib", "req": "^1", "optional": True},
+                {"name": "lib", "req": "^1", "target": "cfg(unix)"}],
+                {"default": ["lib"]})],
+            "lib": [release_line("lib", "1.0.0")]}))
+        graph = source.build(source.root("app", "latest"))
+        self.assertEqual(graph.optional, set())
 
     def test_unresolved(self):
         """Нет версии под требование — RepositoryError."""

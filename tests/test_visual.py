@@ -8,6 +8,7 @@ from unittest import mock
 import mermaid
 from graph import build_graph
 from mermaid import save_image, to_html, to_mermaid
+from render import format_edges
 from tree import format_tree
 
 
@@ -42,6 +43,34 @@ class TreeTest(unittest.TestCase):
         """Зависимость от себя."""
         self.assertEqual(format_tree(graph_of({"A": "A"})),
                          ["A", "└── A (цикл)"])
+
+
+class OptionalMarkTest(unittest.TestCase):
+    """Пометки необязательных зависимостей во всех форматах."""
+
+    @staticmethod
+    def optional_graph():
+        """Граф A -> B (optional), A -> C, B -> C (optional)."""
+        graph = graph_of({"A": "B C", "B": "C"})
+        graph.optional = {("A", "B"), ("B", "C")}
+        return graph
+
+    def test_edges(self):
+        """Список смежности."""
+        lines = format_edges(self.optional_graph())
+        self.assertEqual(lines[1:3], ["  A -> B (optional), C",
+                                      "  B -> C (optional)"])
+
+    def test_tree(self):
+        """ASCII-дерево."""
+        self.assertEqual(format_tree(self.optional_graph()), [
+            "A", "├── B (optional)", "│   └── C (optional)", "└── C"])
+
+    def test_mermaid(self):
+        """Пунктир с подписью optional."""
+        text = to_mermaid(self.optional_graph())
+        self.assertIn("    n0 -.->|optional| n1", text)
+        self.assertIn("    n0 --> n2", text)
 
 
 class MermaidTest(unittest.TestCase):

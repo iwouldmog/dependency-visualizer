@@ -8,12 +8,14 @@ class Graph:
     """Граф зависимостей, достижимых из корневого пакета.
 
     ``edges`` — словарь узел -> список прямых зависимостей в порядке
-    обхода DFS; ``cycles`` — обратные рёбра (замыкающие цикл).
+    обхода DFS; ``cycles`` — обратные рёбра (замыкающие цикл);
+    ``optional`` — рёбра к необязательным (optional) зависимостям.
     """
 
     root: object
     edges: dict = field(default_factory=dict)
     cycles: list = field(default_factory=list)
+    optional: set = field(default_factory=set)
 
     @property
     def nodes(self):

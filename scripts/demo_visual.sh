@@ -13,6 +13,12 @@ depviz -p rand -V 0.8.5 -a -m -i out/rand.html --no-open
 title "clap 4.5.0: ASCII-дерево, Mermaid, изображение"
 depviz -p clap -V 4.5.0 -a -m -i out/clap.html --no-open
 
+title "tokio 1.40.0: все необязательные (optional) зависимости"
+depviz -p tokio -V 1.40.0 --all-features -a -i out/tokio.html --no-open
+
+title "Ошибка: --all-features в тестовом режиме"
+depviz -t -r repos/basic.txt -p A --all-features
+
 title "Тестовый репозиторий с циклами"
 depviz -t -r repos/cycle.txt -p A -a -m -i out/cycle.html --no-open
 

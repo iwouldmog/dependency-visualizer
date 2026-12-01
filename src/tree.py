@@ -1,5 +1,7 @@
 """Вывод графа зависимостей в виде ASCII-дерева (как ``cargo tree``)."""
 
+from render import optional_mark
+
 BRANCH = "├── "
 LAST = "└── "
 PIPE = "│   "
@@ -36,7 +38,9 @@ class TreePrinter:
             is_last = index == len(children) - 1
             connector = LAST if is_last else BRANCH
             mark = self._mark(child, path)
-            self.lines.append(f"{prefix}{connector}{child}{mark}")
+            optional = optional_mark(self.graph, node, child)
+            self.lines.append(
+                f"{prefix}{connector}{child}{optional}{mark}")
             if not mark:
                 self.expanded.add(child)
                 self.visit(child, prefix + (SPACE if is_last else PIPE),

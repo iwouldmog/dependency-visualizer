@@ -31,6 +31,11 @@ class ParseArgsTest(unittest.TestCase):
         self.assertEqual(config.version, "1.0.0-rc.1+meta")
         self.assertTrue(config.ascii_tree)
 
+    def test_all_features(self):
+        """Флаг --all-features и его короткая форма -A."""
+        self.assertFalse(parse_args(["-p", "tokio"]).all_features)
+        self.assertTrue(parse_args(["-p", "tokio", "-A"]).all_features)
+
     def test_test_mode(self):
         """В тестовом режиме репозиторий — путь к файлу."""
         config = parse_args(["-p", "A", "-t", "-r", REPO_FILE])
@@ -48,6 +53,7 @@ class ParseArgsTest(unittest.TestCase):
             ["-p", "x", "-V", "1.0"], ["-p", "x", "-V", "01.0.0"],
             ["-p", "x", "--ascii-tree=1"], ["-p", "x", "--unknown"],
             ["-p", "x", "-i", "graph.png"], ["-p", "x", "-i"],
+            ["-p", "A", "-t", "-r", REPO_FILE, "--all-features"],
         )
         for argv in cases:
             with self.subTest(argv=argv):

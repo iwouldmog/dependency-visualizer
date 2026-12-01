@@ -37,20 +37,30 @@ class CargoSource:
     требование ``req``. Возможности объединяются по всему графу, как
     в cargo: если пакету после раскрытия запрошены новые возможности,
     обход DFS повторяется до стабилизации.
+
+    При ``all_features`` у корневого пакета включаются все возможности,
+    а значит, и все его необязательные зависимости (как
+    ``cargo --all-features``). Рёбра к необязательным зависимостям
+    сохраняются в ``graph.optional``.
     """
 
-    def __init__(self, index):
+    def __init__(self, index, all_features=False):
         """Создать источник поверх клиента :class:`CratesIndex`."""
         self._index = index
+        self._all_features = all_features
         self._features = {}
         self._expanded = set()
+        self._optional = set()
         self._changed = False
 
     def root(self, name, version):
-        """Узел заданной версии пакета с возможностями по умолчанию."""
+        """Узел заданной версии пакета с выбранными возможностями."""
         release = self._index.release(name, version)
         package = Package(release.name, release.version)
-        self._features[package] = (frozenset(), True)
+        features = frozenset()
+        if self._all_features:
+            features = all_features(release)
+        self._features[package] = (features, True)
         return package
 
     def build(self, root, reverse=False):
@@ -60,9 +70,11 @@ class CargoSource:
                                   "не поддерживаются")
         while True:
             self._expanded.clear()
+            self._optional.clear()
             self._changed = False
             graph = build_graph(root, self.dependencies)
             if not self._changed:
+                graph.optional = set(self._optional)
                 return graph
 
     def dependencies(self, package):
@@ -75,13 +87,17 @@ class CargoSource:
         selected = [dep for dep in release.deps if dep.is_normal and (
             not dep.optional or dep.key in state.enabled)]
         self._prefetch({dep.name for dep in selected})
-        result = []
+        result, required = [], set()
         for dep in selected:
             child = self._resolve(dep)
             wanted = set(dep.features) | state.dep_features.get(dep.key, set())
             self._request(child, wanted, dep.default_features)
+            if not dep.optional:
+                required.add(child)
             if child not in result:
                 result.append(child)
+        self._optional.update(
+            (package, child) for child in result if child not in required)
         return result
 
     def _resolve(self, dep):
@@ -105,6 +121,12 @@ class CargoSource:
             for future in [pool.submit(self._index.releases, name)
                            for name in names]:
                 future.exception()
+
+
+def all_features(release):
+    """Все возможности версии пакета, включая неявные optional."""
+    optional = {dep.key for dep in release.deps if dep.optional}
+    return frozenset(release.features) | optional
 
 
 class GraphFileSource:
