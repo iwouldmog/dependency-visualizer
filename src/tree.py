@@ -14,13 +14,13 @@ def format_tree(graph):
     Поддерево узла раскрывается один раз, повторные вхождения
     помечаются ``(*)``; ребро, замыкающее цикл, — ``(цикл)``.
     """
-    printer = _TreePrinter(graph)
+    printer = TreePrinter(graph)
     printer.lines.append(str(graph.root))
     printer.visit(graph.root, "", {graph.root})
     return printer.lines
 
 
-class _TreePrinter:
+class TreePrinter:
     """Рекурсивный обход графа с накоплением строк дерева."""
 
     def __init__(self, graph):

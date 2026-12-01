@@ -31,7 +31,7 @@ class Config:
     show: bool = True
 
 
-class _Parser(argparse.ArgumentParser):
+class Parser(argparse.ArgumentParser):
     """Парсер, сообщающий об ошибках исключением ConfigError."""
 
     def error(self, message):
@@ -41,7 +41,7 @@ class _Parser(argparse.ArgumentParser):
 
 def build_parser():
     """Создать парсер параметров командной строки."""
-    parser = _Parser(
+    parser = Parser(
         prog="depviz",
         description="Визуализатор графа зависимостей пакетов Cargo.")
     parser.add_argument(
