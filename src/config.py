@@ -7,10 +7,9 @@ from dataclasses import dataclass
 from urllib.parse import urlparse
 
 from errors import ConfigError
-from semver import is_valid_version
+from semver import LATEST, is_valid_version
 
 DEFAULT_REPO_URL = "https://index.crates.io"
-LATEST = "latest"
 MAX_NAME_LENGTH = 64
 URL_SCHEMES = ("http", "https")
 CRATE_NAME_RE = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")

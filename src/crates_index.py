@@ -1,0 +1,151 @@
+"""Получение данных о пакетах Cargo из sparse-индекса crates.io.
+
+Формат индекса: для каждого пакета по адресу ``<URL>/<путь>`` лежит
+текстовый файл, в котором каждая строка — JSON-описание одной версии
+пакета со списком зависимостей ``deps``.
+"""
+
+import json
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
+
+from errors import RepositoryError
+from semver import LATEST, is_prerelease, version_key
+
+USER_AGENT = "depviz/1.0 (educational dependency visualizer)"
+TIMEOUT_SECONDS = 30
+HTTP_NOT_FOUND = 404
+SHORT_NAME_DIRS = {1: "1", 2: "2"}
+THREE_LETTER_NAME = 3
+NORMAL_KIND = "normal"
+
+
+@dataclass(frozen=True)
+class Dependency:
+    """Зависимость одной версии пакета."""
+
+    name: str
+    req: str
+    kind: str = NORMAL_KIND
+    optional: bool = False
+    target: str = ""
+
+    @property
+    def is_required(self):
+        """Обязательная зависимость времени выполнения."""
+        return self.kind == NORMAL_KIND and not self.optional
+
+    def describe(self):
+        """Строка вида ``name req [kind, optional]``."""
+        marks = [self.kind] if self.kind != NORMAL_KIND else []
+        if self.optional:
+            marks.append("optional")
+        if self.target:
+            marks.append(self.target)
+        suffix = f" [{', '.join(marks)}]" if marks else ""
+        return f"{self.name} {self.req}{suffix}"
+
+
+@dataclass(frozen=True)
+class Release:
+    """Опубликованная версия пакета."""
+
+    name: str
+    version: str
+    yanked: bool
+    deps: tuple
+
+
+def index_path(name):
+    """Путь к файлу пакета в индексе по правилам crates.io."""
+    name = name.lower()
+    size = len(name)
+    if size in SHORT_NAME_DIRS:
+        return f"{SHORT_NAME_DIRS[size]}/{name}"
+    if size == THREE_LETTER_NAME:
+        return f"3/{name[0]}/{name}"
+    return f"{name[:2]}/{name[2:4]}/{name}"
+
+
+def http_get(url):
+    """Загрузить текст по URL, ошибки превратить в RepositoryError."""
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    try:
+        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as resp:
+            return resp.read().decode("utf-8")
+    except urllib.error.HTTPError as error:
+        if error.code == HTTP_NOT_FOUND:
+            raise RepositoryError(f"не найдено в репозитории: {url}") from None
+        raise RepositoryError(f"HTTP {error.code}: {url}") from None
+    except (urllib.error.URLError, OSError) as error:
+        reason = getattr(error, "reason", error)
+        raise RepositoryError(f"нет доступа к {url}: {reason}") from None
+
+
+def parse_dependency(data):
+    """Создать Dependency из JSON-описания зависимости в индексе."""
+    return Dependency(
+        name=data.get("package") or data["name"],
+        req=data["req"],
+        kind=data.get("kind") or NORMAL_KIND,
+        optional=bool(data.get("optional")),
+        target=data.get("target") or "")
+
+
+def parse_index_file(text):
+    """Разобрать файл индекса в список Release."""
+    releases = []
+    for number, line in enumerate(text.splitlines(), start=1):
+        if not line.strip():
+            continue
+        try:
+            data = json.loads(line)
+            deps = tuple(parse_dependency(d) for d in data.get("deps", ()))
+            releases.append(Release(
+                data["name"], data["vers"], bool(data.get("yanked")), deps))
+        except (ValueError, KeyError, TypeError) as error:
+            raise RepositoryError(
+                f"ошибка формата индекса в строке {number}: {error}") from None
+    return releases
+
+
+class CratesIndex:
+    """Клиент sparse-индекса пакетов Cargo с кэшированием в памяти."""
+
+    def __init__(self, base_url, fetch=None):
+        """Создать клиент для индекса по адресу ``base_url``.
+
+        ``fetch(url) -> str`` — функция загрузки (по умолчанию HTTP).
+        """
+        self._base_url = base_url.rstrip("/")
+        self._fetch = fetch or http_get
+        self._cache = {}
+
+    def releases(self, name):
+        """Все версии пакета ``name`` из индекса."""
+        key = name.lower()
+        if key not in self._cache:
+            text = self._fetch(f"{self._base_url}/{index_path(name)}")
+            self._cache[key] = parse_index_file(text)
+        return self._cache[key]
+
+    def release(self, name, version=LATEST):
+        """Версия ``version`` пакета (``latest`` — последняя)."""
+        releases = self.releases(name)
+        if version == LATEST:
+            return latest_release(name, releases)
+        for release in releases:
+            if release.version == version:
+                return release
+        raise RepositoryError(f"у пакета {name} нет версии {version}")
+
+
+def latest_release(name, releases):
+    """Последняя не отозванная стабильная версия (иначе — любая)."""
+    alive = [r for r in releases if not r.yanked]
+    stable = [r for r in alive if not is_prerelease(r.version)]
+    candidates = stable or alive
+    if not candidates:
+        raise RepositoryError(f"у пакета {name} нет доступных версий")
+    return max(candidates, key=lambda r: version_key(r.version))
