@@ -47,6 +47,7 @@ class ParseArgsTest(unittest.TestCase):
             ["-p", "x", "-r", "ftp://host"], ["-p", "x", "-r", "https://"],
             ["-p", "x", "-V", "1.0"], ["-p", "x", "-V", "01.0.0"],
             ["-p", "x", "--ascii-tree=1"], ["-p", "x", "--unknown"],
+            ["-p", "x", "-i", "graph.png"], ["-p", "x", "-i"],
         )
         for argv in cases:
             with self.subTest(argv=argv):

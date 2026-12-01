@@ -26,6 +26,9 @@ class Config:
     version: str
     ascii_tree: bool
     reverse: bool = False
+    mermaid: bool = False
+    image: str = None
+    show: bool = True
 
 
 class _Parser(argparse.ArgumentParser):
@@ -61,6 +64,15 @@ def build_parser():
         "-R", "--reverse", action="store_true",
         help="вывести обратные зависимости (кто зависит от пакета); "
              "только в тестовом режиме")
+    parser.add_argument(
+        "-m", "--mermaid", action="store_true",
+        help="вывести описание графа на языке Mermaid")
+    parser.add_argument(
+        "-i", "--image", metavar="FILE.html",
+        help="сохранить изображение графа в HTML и открыть в браузере")
+    parser.add_argument(
+        "--no-open", dest="show", action="store_false",
+        help="не открывать изображение в браузере")
     return parser
 
 
@@ -76,7 +88,10 @@ def parse_args(argv):
         test_mode=args.test_mode,
         version=args.version,
         ascii_tree=args.ascii_tree,
-        reverse=args.reverse)
+        reverse=args.reverse,
+        mermaid=args.mermaid,
+        image=args.image,
+        show=args.show)
     validate(config)
     return config
 
@@ -89,6 +104,10 @@ def validate(config):
     else:
         _validate_url(config.repo)
     _validate_version(config.version)
+    if config.image is not None and not config.image.endswith(".html"):
+        raise ConfigError(
+            f"файл изображения должен иметь расширение .html: "
+            f"{config.image!r}")
     if config.reverse and not config.test_mode:
         raise ConfigError(
             "обратные зависимости доступны только в тестовом режиме: "

@@ -3,6 +3,7 @@
 import contextlib
 import io
 import os
+import tempfile
 import unittest
 from unittest import mock
 
@@ -50,6 +51,18 @@ class MainTest(unittest.TestCase):
         code, out, _ = run_main(["-p", "C", "-t", "-r", path])
         self.assertEqual(code, EXIT_OK)
         self.assertIn("  C -> D, E", out)
+
+    def test_outputs(self):
+        """ASCII-дерево, Mermaid и изображение в одном запуске."""
+        path = os.path.join(REPOS, "basic.txt")
+        with tempfile.TemporaryDirectory() as folder:
+            image = os.path.join(folder, "g.html")
+            code, out, _ = run_main(["-p", "B", "-t", "-r", path, "-a", "-m",
+                                     "-i", image, "--no-open"])
+            self.assertTrue(os.path.isfile(image))
+        self.assertEqual(code, EXIT_OK)
+        self.assertEqual(out.splitlines()[:3], ["B", "└── D", "graph TD"])
+        self.assertIn(f"Изображение графа: {image}", out)
 
     def test_config_error(self):
         """Ошибка параметров печатается в stderr, код 2."""
