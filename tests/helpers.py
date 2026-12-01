@@ -21,6 +21,13 @@ def release_line(name, version, deps=(), yanked=False):
         "name": name, "vers": version, "deps": items, "yanked": yanked})
 
 
+def release_line_with_features(name, version, deps, features):
+    """JSON-строка индекса с таблицей возможностей ``features``."""
+    data = json.loads(release_line(name, version, deps))
+    data["features"] = features
+    return json.dumps(data)
+
+
 class FakeFetch:
     """Поддельная загрузка: отдаёт файлы индекса из словаря."""
 

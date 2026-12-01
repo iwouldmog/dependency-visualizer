@@ -8,7 +8,7 @@
 import json
 import urllib.error
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from errors import RepositoryError
 from semver import (LATEST, is_prerelease, is_valid_version, matches,
@@ -31,11 +31,24 @@ class Dependency:
     kind: str = NORMAL_KIND
     optional: bool = False
     target: str = ""
+    alias: str = ""
+    features: tuple = ()
+    default_features: bool = True
+
+    @property
+    def key(self):
+        """Имя зависимости в Cargo.toml (псевдоним или имя пакета)."""
+        return self.alias or self.name
+
+    @property
+    def is_normal(self):
+        """Зависимость времени выполнения (не dev и не build)."""
+        return self.kind == NORMAL_KIND
 
     @property
     def is_required(self):
         """Обязательная зависимость времени выполнения."""
-        return self.kind == NORMAL_KIND and not self.optional
+        return self.is_normal and not self.optional
 
     def describe(self):
         """Строка вида ``name req [kind, optional]``."""
@@ -56,6 +69,7 @@ class Release:
     version: str
     yanked: bool
     deps: tuple
+    features: dict = field(default_factory=dict, hash=False)
 
 
 def index_path(name):
@@ -91,7 +105,19 @@ def parse_dependency(data):
         req=data["req"],
         kind=data.get("kind") or NORMAL_KIND,
         optional=bool(data.get("optional")),
-        target=data.get("target") or "")
+        target=data.get("target") or "",
+        alias=data["name"] if data.get("package") else "",
+        features=tuple(data.get("features") or ()),
+        default_features=data.get("default_features", True))
+
+
+def parse_release(data):
+    """Создать Release из JSON-описания версии пакета в индексе."""
+    deps = tuple(parse_dependency(d) for d in data.get("deps", ()))
+    features = dict(data.get("features") or {})
+    features.update(data.get("features2") or {})
+    return Release(data["name"], data["vers"], bool(data.get("yanked")),
+                   deps, features)
 
 
 def parse_index_file(text):
@@ -102,11 +128,9 @@ def parse_index_file(text):
             continue
         try:
             data = json.loads(line)
-            deps = tuple(parse_dependency(d) for d in data.get("deps", ()))
-            if not is_valid_version(data["vers"]):
-                continue
-            releases.append(Release(
-                data["name"], data["vers"], bool(data.get("yanked")), deps))
+            release = parse_release(data)
+            if is_valid_version(release.version):
+                releases.append(release)
         except (ValueError, KeyError, TypeError) as error:
             raise RepositoryError(
                 f"ошибка формата индекса в строке {number}: {error}") from None

@@ -37,11 +37,26 @@ class ParseTest(unittest.TestCase):
             {"name": "plain", "req": "*"}])
         deps = parse_index_file(line)[0].deps
         self.assertEqual(deps[0], Dependency(
-            "real", "^1", "dev", True, "cfg(unix)"))
+            "real", "^1", "dev", True, "cfg(unix)", alias="alias"))
+        self.assertEqual(deps[0].key, "alias")
         self.assertEqual(deps[0].describe(),
                          "real ^1 [dev, optional, cfg(unix)]")
         self.assertTrue(deps[1].is_required)
         self.assertEqual(deps[1].describe(), "plain *")
+
+    def test_features(self):
+        """Таблицы features и features2 объединяются."""
+        line = ('{"name": "x", "vers": "1.0.0", "deps": [], '
+                '"features": {"a": []}, "features2": {"b": ["dep:y"]}}')
+        release = parse_index_file(line)[0]
+        self.assertEqual(release.features, {"a": [], "b": ["dep:y"]})
+
+    def test_invalid_version_skipped(self):
+        """Версии, не соответствующие SemVer, пропускаются."""
+        text = "\n".join([release_line("x", "0.1"),
+                          release_line("x", "0.1.0")])
+        self.assertEqual([r.version for r in parse_index_file(text)],
+                         ["0.1.0"])
 
     def test_bad_format(self):
         """Повреждённая строка индекса вызывает RepositoryError."""

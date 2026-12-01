@@ -10,6 +10,8 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 from errors import RepositoryError
+from features import activate
+from graph import build_graph
 
 PREFETCH_WORKERS = 8
 
@@ -29,33 +31,73 @@ class Package:
 class CargoSource:
     """Зависимости пакетов Cargo из индекса crates.io.
 
-    В граф попадают только обязательные зависимости времени
-    выполнения (``kind = normal``, не ``optional``). Версия
-    зависимости — старшая, подходящая под требование ``req``.
+    В граф попадают зависимости времени выполнения (``kind = normal``):
+    обязательные и необязательные, включённые возможностями (features)
+    по умолчанию. Версия зависимости — старшая, подходящая под
+    требование ``req``. Возможности объединяются по всему графу, как
+    в cargo: если пакету после раскрытия запрошены новые возможности,
+    обход DFS повторяется до стабилизации.
     """
 
     def __init__(self, index):
         """Создать источник поверх клиента :class:`CratesIndex`."""
         self._index = index
+        self._features = {}
+        self._expanded = set()
+        self._changed = False
 
     def root(self, name, version):
-        """Узел заданной версии пакета."""
+        """Узел заданной версии пакета с возможностями по умолчанию."""
         release = self._index.release(name, version)
-        return Package(release.name, release.version)
+        package = Package(release.name, release.version)
+        self._features[package] = (frozenset(), True)
+        return package
+
+    def build(self, root, reverse=False):
+        """Построить граф повторными обходами DFS до стабилизации."""
+        if reverse:
+            raise RepositoryError("обратные зависимости crates.io "
+                                  "не поддерживаются")
+        while True:
+            self._expanded.clear()
+            self._changed = False
+            graph = build_graph(root, self.dependencies)
+            if not self._changed:
+                return graph
 
     def dependencies(self, package):
-        """Прямые обязательные зависимости версии пакета."""
+        """Прямые зависимости версии пакета с учётом возможностей."""
+        self._expanded.add(package)
         release = self._index.release(package.name, package.version)
-        required = {}
-        for dep in release.deps:
-            if dep.is_required:
-                required.setdefault(dep.name, dep.req)
-        self._prefetch(required)
+        features, use_default = self._features.get(
+            package, (frozenset(), True))
+        state = activate(release, features, use_default)
+        selected = [dep for dep in release.deps if dep.is_normal and (
+            not dep.optional or dep.key in state.enabled)]
+        self._prefetch({dep.name for dep in selected})
         result = []
-        for name, req in required.items():
-            resolved = self._index.resolve(name, req)
-            result.append(Package(resolved.name, resolved.version))
+        for dep in selected:
+            child = self._resolve(dep)
+            wanted = set(dep.features) | state.dep_features.get(dep.key, set())
+            self._request(child, wanted, dep.default_features)
+            if child not in result:
+                result.append(child)
         return result
+
+    def _resolve(self, dep):
+        """Узел версии пакета, подходящей под требование зависимости."""
+        release = self._index.resolve(dep.name, dep.req)
+        return Package(release.name, release.version)
+
+    def _request(self, package, features, use_default):
+        """Объединить запрошенные возможности пакета с прежними."""
+        old = self._features.get(package)
+        old_features, old_default = old or (frozenset(), False)
+        new = (old_features | features, old_default or use_default)
+        if new != old:
+            self._features[package] = new
+            if package in self._expanded:
+                self._changed = True
 
     def _prefetch(self, names):
         """Параллельно загрузить файлы индекса для пакетов ``names``."""
@@ -86,6 +128,11 @@ class GraphFileSource:
                 return cls(parse_graph_file(file.read()))
         except (OSError, UnicodeDecodeError) as error:
             raise RepositoryError(f"не удалось прочитать {path}: {error}")
+
+    def build(self, root, reverse=False):
+        """Построить граф прямых или обратных зависимостей DFS."""
+        neighbors = self.dependents if reverse else self.dependencies
+        return build_graph(root, neighbors)
 
     def root(self, name, version):
         """Узел пакета; версия в тестовом режиме не используется."""

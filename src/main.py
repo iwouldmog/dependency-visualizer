@@ -5,7 +5,6 @@ import sys
 from config import parse_args
 from crates_index import CratesIndex
 from errors import EXIT_OK, AppError
-from graph import build_graph
 from render import format_edges
 from sources import CargoSource, GraphFileSource
 
@@ -18,8 +17,7 @@ def run(argv, out=None):
     config = parse_args(argv)
     source = make_source(config)
     root = source.root(config.package, config.version)
-    neighbors = source.dependents if config.reverse else source.dependencies
-    graph = build_graph(root, neighbors)
+    graph = source.build(root, config.reverse)
     for line in format_edges(graph, config.reverse):
         print(line, file=out)
 
