@@ -25,6 +25,7 @@ class Config:
     test_mode: bool
     version: str
     ascii_tree: bool
+    reverse: bool = False
 
 
 class _Parser(argparse.ArgumentParser):
@@ -56,6 +57,10 @@ def build_parser():
     parser.add_argument(
         "-a", "--ascii-tree", action="store_true",
         help="вывести зависимости в виде ASCII-дерева")
+    parser.add_argument(
+        "-R", "--reverse", action="store_true",
+        help="вывести обратные зависимости (кто зависит от пакета); "
+             "только в тестовом режиме")
     return parser
 
 
@@ -70,7 +75,8 @@ def parse_args(argv):
         repo=repo or DEFAULT_REPO_URL,
         test_mode=args.test_mode,
         version=args.version,
-        ascii_tree=args.ascii_tree)
+        ascii_tree=args.ascii_tree,
+        reverse=args.reverse)
     validate(config)
     return config
 
@@ -83,6 +89,10 @@ def validate(config):
     else:
         _validate_url(config.repo)
     _validate_version(config.version)
+    if config.reverse and not config.test_mode:
+        raise ConfigError(
+            "обратные зависимости доступны только в тестовом режиме: "
+            "для crates.io потребовался бы обход всего реестра")
 
 
 def _validate_package(name, test_mode):
@@ -134,6 +144,7 @@ def format_config(config):
         ("test_mode", config.test_mode),
         ("version", config.version),
         ("ascii_tree", config.ascii_tree),
+        ("reverse", config.reverse),
     )
     return [f"{key}: {_show(value)}" for key, value in values]
 

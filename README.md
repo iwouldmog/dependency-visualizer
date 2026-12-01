@@ -7,9 +7,12 @@
 рекурсивным DFS по данным sparse-индекса crates.io или файла
 тестового репозитория (`repos/*.txt`), обнаружение циклов.
 
+Этап 4: режим `--reverse` — пакеты, которые зависят от заданного.
+
 ```
-./run.sh -p PACKAGE [-r URL|PATH] [-t] [-V VERSION] [-a]
+./run.sh -p PACKAGE [-r URL|PATH] [-t] [-V VERSION] [-a] [-R]
 make test                    # модульные тесты
 sh scripts/demo_direct.sh    # прямые зависимости реальных пакетов
 sh scripts/demo_graph.sh     # граф на тестовых репозиториях
+sh scripts/demo_reverse.sh   # обратные зависимости
 ```

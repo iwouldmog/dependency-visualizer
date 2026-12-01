@@ -18,8 +18,9 @@ def run(argv, out=None):
     config = parse_args(argv)
     source = make_source(config)
     root = source.root(config.package, config.version)
-    graph = build_graph(root, source.dependencies)
-    for line in format_edges(graph):
+    neighbors = source.dependents if config.reverse else source.dependencies
+    graph = build_graph(root, neighbors)
+    for line in format_edges(graph, config.reverse):
         print(line, file=out)
 
 

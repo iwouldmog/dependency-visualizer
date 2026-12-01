@@ -76,6 +76,7 @@ class GraphFileSource:
     def __init__(self, graph):
         """Создать источник из словаря имя -> список зависимостей."""
         self.graph = graph
+        self.reverse_graph = invert_graph(graph)
 
     @classmethod
     def load(cls, path):
@@ -95,6 +96,20 @@ class GraphFileSource:
     def dependencies(self, package):
         """Прямые зависимости пакета из файла."""
         return [Package(name) for name in self.graph.get(package.name, ())]
+
+    def dependents(self, package):
+        """Пакеты, напрямую зависящие от ``package``."""
+        names = self.reverse_graph.get(package.name, ())
+        return [Package(name) for name in names]
+
+
+def invert_graph(graph):
+    """Обратить рёбра: имя -> список пакетов, зависящих от него."""
+    reverse = {name: [] for name in graph}
+    for name, deps in graph.items():
+        for dep in deps:
+            reverse[dep].append(name)
+    return reverse
 
 
 def parse_graph_file(text):

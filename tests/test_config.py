@@ -66,6 +66,7 @@ class FormatConfigTest(unittest.TestCase):
             "test_mode: false",
             "version: latest",
             "ascii_tree: true",
+            "reverse: false",
         ])
 
 
