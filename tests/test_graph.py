@@ -32,6 +32,7 @@ class BuildGraphTest(unittest.TestCase):
         adjacency = {"A": ["B", "C"], "B": ["D"], "C": ["D"], "D": []}
 
         def neighbors(node):
+            """Зависимости узла с записью вызова."""
             calls.append(node)
             return adjacency[node]
 

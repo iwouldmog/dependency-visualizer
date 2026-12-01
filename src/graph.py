@@ -37,6 +37,7 @@ def build_graph(root, neighbors):
     on_path = set()
 
     def visit(node):
+        """Раскрыть узел и рекурсивно — его новые зависимости."""
         on_path.add(node)
         graph.edges[node] = []
         for child in neighbors(node):

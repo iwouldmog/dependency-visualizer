@@ -105,20 +105,26 @@ def parse_requirement(text):
 def _make_comparator(op, *groups):
     """Построить Comparator из оператора и частей версии."""
     *parts, pre = groups
+    nums = _numbers(parts)
+    if not nums:
+        return Comparator()
+    exact = _release_key(nums, pre or "")
+    base = tuple(nums) if pre and len(nums) == FULL_PARTS else None
+    has_wildcard = any(part in WILDCARDS for part in parts)
+    if has_wildcard and op in (None, "^", "="):
+        op = "="
+    builder = _BUILDERS[op or "^"]
+    return Comparator(**builder(nums, exact), base=base)
+
+
+def _numbers(parts):
+    """Числовые части версии до первой подстановки ``*`` или пропуска."""
     nums = []
     for item in parts:
         if item is None or item in WILDCARDS:
             break
         nums.append(int(item))
-    exact = _release_key(nums, pre or "")
-    base = tuple(nums) if pre and len(nums) == FULL_PARTS else None
-    if not nums:
-        return Comparator()
-    if len(nums) < FULL_PARTS and op in (None, "^", "=") and \
-            any(p in WILDCARDS for p in parts if p):
-        op = "="
-    builder = _BUILDERS[op or "^"]
-    return Comparator(**builder(nums, exact), base=base)
+    return nums
 
 
 def _release_key(nums, pre):
