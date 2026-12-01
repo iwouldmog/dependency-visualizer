@@ -1,0 +1,19 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Артефакты сборки и результаты визуализации
+build/
+dist/
+out/
+*.zip
+
+# Проекты cargo для сравнения с cargo tree
+compare/*/target/
+compare/*/Cargo.lock
+
+.idea/
+.vscode/
+*.swp
+.DS_Store
